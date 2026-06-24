@@ -1,22 +1,17 @@
 import { Horizon, TransactionBuilder, Networks, BASE_FEE, Operation, Memo, Asset, Account } from '@stellar/stellar-sdk';
-import { isConnected, requestAccess, signTransaction } from '@stellar/freighter-api';
 
 const server = new Horizon.Server('https://horizon-testnet.stellar.org');
 
 export async function connectWallet() {
-  const connStatus = await isConnected();
-  if (!connStatus.isConnected) {
-    const access = await requestAccess();
-    if (access.error) {
-      throw new Error(access.error);
-    }
-    return access.address;
+  if (!window.freighter) {
+    throw new Error('Freighter wallet not found. Please install the Freighter extension.');
   }
-  const access = await requestAccess();
-  if (access.error) {
-    throw new Error(access.error);
+  const { isConnected } = await window.freighter.isConnected();
+  if (!isConnected) {
+    throw new Error('Freighter wallet is locked. Please unlock your wallet.');
   }
-  return access.address;
+  const publicKey = await window.freighter.getPublicKey();
+  return publicKey;
 }
 
 export function disconnectWallet() {
@@ -29,16 +24,11 @@ export async function getBalance(publicKey) {
 }
 
 export async function sendXLM(destination, amount, memoText = '') {
-  const connStatus = await isConnected();
-  if (!connStatus.isConnected) {
-    throw new Error('Freighter wallet not connected');
+  if (!window.freighter) {
+    throw new Error('Freighter wallet not found');
   }
-  const access = await requestAccess();
-  if (access.error) {
-    throw new Error(access.error);
-  }
-  const publicKey = access.address;
 
+  const publicKey = await window.freighter.getPublicKey();
   const accountData = await server.loadAccount(publicKey);
   const account = new Account(publicKey, accountData.sequence);
 
@@ -67,15 +57,11 @@ export async function sendXLM(destination, amount, memoText = '') {
   const builtTx = builder.setTimeout(30).build();
   const txXdr = builtTx.toEnvelope().toXDR().toString('base64');
 
-  const signResult = await signTransaction(txXdr, {
+  const signedXdr = await window.freighter.signTransaction(txXdr, {
     networkPassphrase: Networks.TESTNET,
   });
 
-  if (signResult.error) {
-    throw new Error(signResult.error);
-  }
-
-  const signedTx = TransactionBuilder.fromXDR(signResult.signedTxXdr, Networks.TESTNET);
+  const signedTx = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
   const result = await server.submitTransaction(signedTx);
   return { hash: result.hash };
 }
