@@ -42,12 +42,7 @@ export function useStellar() {
       setBalance(bal);
       setIsConnected(true);
     } catch (err) {
-      const msg = err.message || '';
-      if (msg.includes('not found')) {
-        setError('Account not found on Testnet. Fund it at friendbot.stellar.org and refresh.');
-      } else {
-        setError(msg);
-      }
+      setError(err.message);
       setIsConnected(false);
     } finally {
       setIsLoading(false);

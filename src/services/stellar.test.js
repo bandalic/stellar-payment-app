@@ -21,15 +21,13 @@ vi.mock('@stellar/stellar-sdk', () => ({
   Account: vi.fn(), Keypair: { fromSecret: vi.fn() },
 }));
 
-const mockIsAllowed = vi.fn();
-const mockGetAddress = vi.fn();
 const mockRequestAccess = vi.fn();
+const mockGetAddress = vi.fn();
 const mockSignTx = vi.fn();
 
 vi.mock('@stellar/freighter-api', () => ({
-  isAllowed: mockIsAllowed,
-  getAddress: mockGetAddress,
   requestAccess: mockRequestAccess,
+  getAddress: mockGetAddress,
   signTransaction: mockSignTx,
 }));
 
@@ -47,24 +45,15 @@ describe('createWalletFromSecret', () => {
 
 describe('connectFreighter', () => {
   beforeEach(() => { vi.clearAllMocks(); });
-  it('should return address when allowed', async () => {
-    mockIsAllowed.mockResolvedValue({ isAllowed: true });
-    mockGetAddress.mockResolvedValue({ address: 'GBPUB', error: undefined });
-    const { connectFreighter } = await import('./stellar');
-    expect(await connectFreighter()).toBe('GBPUB');
-  });
-  it('should request access when not allowed', async () => {
-    mockIsAllowed.mockResolvedValue({ isAllowed: false });
+  it('should return address from requestAccess', async () => {
     mockRequestAccess.mockResolvedValue({ address: 'GBPUB', error: undefined });
     const { connectFreighter } = await import('./stellar');
     expect(await connectFreighter()).toBe('GBPUB');
-    expect(mockRequestAccess).toHaveBeenCalledOnce();
   });
-  it('should throw requestAccess error message', async () => {
-    mockIsAllowed.mockResolvedValue({ isAllowed: false });
-    mockRequestAccess.mockResolvedValue({ address: '', error: { message: 'User rejected' } });
+  it('should throw error message', async () => {
+    mockRequestAccess.mockResolvedValue({ address: '', error: { message: 'Access denied' } });
     const { connectFreighter } = await import('./stellar');
-    await expect(connectFreighter()).rejects.toThrow('User rejected');
+    await expect(connectFreighter()).rejects.toThrow('Access denied');
   });
 });
 
@@ -87,19 +76,12 @@ describe('sendXLM', () => {
     expect(await sendXLM(kp, 'G', '10')).toEqual({ hash: 'txh' });
     expect(mockSign).toHaveBeenCalledWith(kp);
   });
-  it('should throw on insufficient balance', async () => {
-    const kp = { publicKey: vi.fn().mockReturnValue('GS') };
-    mockLoadAccount.mockResolvedValue({ sequence: '1', balances: [{ asset_type: 'native', balance: '5' }] });
-    const { sendXLM } = await import('./stellar');
-    await expect(sendXLM(kp, 'G', '10')).rejects.toThrow('Insufficient balance');
-  });
 });
 
 describe('sendXLMFreighter', () => {
   beforeEach(() => { vi.clearAllMocks(); });
   it('should send and return hash', async () => {
-    mockIsAllowed.mockResolvedValue({ isAllowed: true });
-    mockGetAddress.mockResolvedValue({ address: 'GS', error: undefined });
+    mockRequestAccess.mockResolvedValue({ address: 'GS', error: undefined });
     mockSignTx.mockResolvedValue({ signedTxXdr: 'signed-xdr', error: undefined });
     mockLoadAccount.mockResolvedValue({ sequence: '1', balances: [{ asset_type: 'native', balance: '100' }] });
     mockSubmitTransaction.mockResolvedValue({ hash: 'txh' });

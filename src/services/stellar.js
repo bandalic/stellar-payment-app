@@ -1,5 +1,5 @@
 import { Horizon, TransactionBuilder, Networks, BASE_FEE, Operation, Memo, Asset, Account, Keypair } from '@stellar/stellar-sdk';
-import { isAllowed, getAddress, requestAccess, signTransaction } from '@stellar/freighter-api';
+import { requestAccess, getAddress, signTransaction } from '@stellar/freighter-api';
 
 const server = new Horizon.Server('https://horizon-testnet.stellar.org');
 
@@ -12,15 +12,9 @@ export function createWalletFromSecret(secretKey) {
 }
 
 async function ensureFreighterAddress() {
-  const allowed = await isAllowed();
-  if (!allowed.isAllowed) {
-    const access = await requestAccess();
-    if (access.error) throw new Error(access.error.message);
-    return access.address;
-  }
-  const addr = await getAddress();
-  if (addr.error) throw new Error(addr.error.message);
-  return addr.address;
+  const access = await requestAccess();
+  if (access.error) throw new Error(access.error.message || JSON.stringify(access.error));
+  return access.address;
 }
 
 export async function connectFreighter() {
