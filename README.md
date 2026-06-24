@@ -32,11 +32,11 @@ A simple Stellar Testnet payment dApp built with React. Connect with your Stella
 
 ### Wallet Connected & Balance Displayed
 
-![Wallet Connected and Balance](screenshots/wallet-connected.png)
+![Wallet Connected and Balance](screenshots/wallet-connected.PNG)
 
 ### Successful Testnet Transaction
 
-![Transaction Result](screenshots/transaction-result.png)
+![Transaction Result](screenshots/transaction-result.PNG)
 
 ## Tech Stack
 
