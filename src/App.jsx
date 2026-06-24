@@ -13,6 +13,7 @@ function App() {
     isLoading,
     error,
     connect,
+    connectWithFreighter,
     disconnect,
     sendPayment,
     clearError,
@@ -41,6 +42,7 @@ function App() {
           isConnected={isConnected}
           isLoading={isLoading}
           onConnect={connect}
+          onConnectFreighter={connectWithFreighter}
           onDisconnect={disconnect}
         />
         <BalanceDisplay

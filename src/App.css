@@ -70,6 +70,37 @@ body {
   background: #5a52e0;
 }
 
+.btn-freighter {
+  background: #6c63ff;
+  color: white;
+}
+
+.btn-freighter:hover:not(:disabled) {
+  background: #5a52e0;
+}
+
+.btn-secret {
+  background: transparent;
+  color: #e0e0e0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.btn-secret:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.btn-back {
+  background: transparent;
+  color: #a0a0a0;
+  border: none;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.btn-back:hover:not(:disabled) {
+  color: #e0e0e0;
+}
+
 .btn-disconnect {
   background: transparent;
   color: #ff6b6b;
@@ -78,6 +109,23 @@ body {
 
 .btn-disconnect:hover:not(:disabled) {
   background: rgba(255, 107, 107, 0.1);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.75rem 0;
+  color: #555;
+  font-size: 0.8rem;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .btn-send {

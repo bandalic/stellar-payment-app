@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 
-function WalletConnect({ publicKey, isConnected, isLoading, onConnect, onDisconnect }) {
+function WalletConnect({ publicKey, isConnected, isLoading, onConnect, onConnectFreighter, onDisconnect }) {
   const [secretKey, setSecretKey] = useState('');
+  const [showSecretInput, setShowSecretInput] = useState(false);
 
   const handleConnect = () => {
     if (secretKey.trim()) {
@@ -29,22 +30,41 @@ function WalletConnect({ publicKey, isConnected, isLoading, onConnect, onDisconn
     );
   }
 
+  if (showSecretInput) {
+    return (
+      <div className="wallet-connect">
+        <div className="form-group">
+          <label htmlFor="secretKey">Secret Key (Testnet only)</label>
+          <input
+            id="secretKey"
+            type="password"
+            value={secretKey}
+            onChange={(e) => setSecretKey(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="S..."
+            disabled={isLoading}
+          />
+        </div>
+        <button className="btn btn-connect" onClick={handleConnect} disabled={isLoading || !secretKey.trim()}>
+          {isLoading ? 'Connecting...' : 'Connect Wallet'}
+        </button>
+        <button className="btn btn-back" onClick={() => setShowSecretInput(false)} disabled={isLoading}>
+          Back
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="wallet-connect">
-      <div className="form-group">
-        <label htmlFor="secretKey">Secret Key (Testnet only)</label>
-        <input
-          id="secretKey"
-          type="password"
-          value={secretKey}
-          onChange={(e) => setSecretKey(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="S..."
-          disabled={isLoading}
-        />
+      <button className="btn btn-freighter" onClick={onConnectFreighter} disabled={isLoading}>
+        {isLoading ? 'Connecting...' : 'Connect Freighter Wallet'}
+      </button>
+      <div className="divider">
+        <span>or</span>
       </div>
-      <button className="btn btn-connect" onClick={handleConnect} disabled={isLoading || !secretKey.trim()}>
-        {isLoading ? 'Connecting...' : 'Connect Wallet'}
+      <button className="btn btn-secret" onClick={() => setShowSecretInput(true)} disabled={isLoading}>
+        Connect with Secret Key
       </button>
     </div>
   );
