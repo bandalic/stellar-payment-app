@@ -1,5 +1,5 @@
 import { Horizon, TransactionBuilder, Networks, BASE_FEE, Operation, Memo, Asset, Account, Keypair } from '@stellar/stellar-sdk';
-import { isConnected, getAddress, requestAccess, signTransaction } from '@stellar/freighter-api';
+import { isAllowed, getAddress, requestAccess, signTransaction } from '@stellar/freighter-api';
 
 const server = new Horizon.Server('https://horizon-testnet.stellar.org');
 
@@ -12,19 +12,19 @@ export function createWalletFromSecret(secretKey) {
 }
 
 async function ensureFreighterAddress() {
-  const conn = await isConnected();
-  if (!conn.isConnected) {
+  const allowed = await isAllowed();
+  if (!allowed.isAllowed) {
     const access = await requestAccess();
-    if (access.error) throw new Error(access.error);
+    if (access.error) throw new Error(access.error.message);
     return access.address;
   }
   const addr = await getAddress();
-  if (addr.error) throw new Error(addr.error);
+  if (addr.error) throw new Error(addr.error.message);
   return addr.address;
 }
 
 export async function connectFreighter() {
-  return await ensureFreighterAddress();
+  return ensureFreighterAddress();
 }
 
 export function disconnectFreighter() {
@@ -105,7 +105,7 @@ export async function sendXLMFreighter(destination, amount, memoText = '') {
   const txXdr = builtTx.toEnvelope().toXDR().toString('base64');
 
   const signed = await signTransaction(txXdr, { networkPassphrase: Networks.TESTNET });
-  if (signed.error) throw new Error(signed.error);
+  if (signed.error) throw new Error(signed.error.message);
 
   const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
   const result = await server.submitTransaction(signedTx);
