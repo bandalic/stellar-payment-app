@@ -4,7 +4,7 @@ A simple Stellar Testnet payment dApp built with React. Connect with your Stella
 
 ## Features
 
-- Wallet connect/disconnect with secret key
+- Wallet connect/disconnect (Freighter extension OR secret key)
 - XLM balance display
 - Send XLM to any Stellar address
 - Transaction feedback with success/error states
@@ -12,10 +12,14 @@ A simple Stellar Testnet payment dApp built with React. Connect with your Stella
 ## Setup Instructions
 
 1. **Get a testnet account**
-   - Generate a keypair at [Stellar Lab](https://lab.stellar.org/account/fund)
-   - Fund the account using Friendbot to get 10,000 free testnet XLM
+   - Option A: Install [Freighter wallet](https://freighter.app) extension and create an account, then switch to **Test Net** in settings
+   - Option B: Generate a keypair at [Stellar Lab](https://lab.stellar.org/account/fund)
 
-2. **Run the app locally**
+2. **Fund your account**
+   - If using Freighter, copy your public key (G...) and visit:
+     `https://friendbot.stellar.org?addr=YOUR_PUBLIC_KEY`
+
+3. **Run the app locally**
 
    ```bash
    cd stellar-payment-app
@@ -23,14 +27,14 @@ A simple Stellar Testnet payment dApp built with React. Connect with your Stella
    npm run dev
    ```
 
-3. **Open in browser**
+4. **Open in browser**
    - Navigate to `http://localhost:5173`
-   - Enter your secret key (S...)
-   - Click "Connect Wallet"
+   - Click **Connect with Freighter** (if using Freighter) OR paste your secret key
+   - Select amount and destination, click **Send**
 
 ## Screenshots
 
-### Wallet Connected & Balance Displayed
+### Wallet Connected — Balance Displayed (Freighter)
 
 ![Wallet Connected and Balance](screenshots/wallet-connected.PNG)
 
