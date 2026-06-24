@@ -2,11 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockLoadAccount = vi.fn();
 const mockSubmitTransaction = vi.fn();
+const mockSign = vi.fn();
 
 vi.mock('@stellar/stellar-sdk', () => {
   const mockTransaction = {
     toEnvelope: vi.fn().mockReturnThis(),
     toXDR: vi.fn().mockReturnValue({ toString: vi.fn().mockReturnValue('base64-xdr') }),
+    sign: mockSign,
   };
   return {
     Horizon: {
@@ -27,64 +29,36 @@ vi.mock('@stellar/stellar-sdk', () => {
     Memo: { text: vi.fn() },
     Asset: { native: vi.fn().mockReturnValue({ type: 'native' }) },
     Account: vi.fn(),
+    Keypair: {
+      fromSecret: vi.fn(),
+    },
   };
 });
 
-const mockIsConnected = vi.fn();
-const mockRequestAccess = vi.fn();
-const mockGetAddress = vi.fn();
-const mockSignTransaction = vi.fn();
-
-vi.mock('@stellar/freighter-api', () => ({
-  isConnected: mockIsConnected,
-  requestAccess: mockRequestAccess,
-  getAddress: mockGetAddress,
-  signTransaction: mockSignTransaction,
-}));
-
-describe('connectWallet', () => {
+describe('createWalletFromSecret', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('should return address when already connected', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: true });
-    mockGetAddress.mockResolvedValue({ address: 'GBTEST123', error: undefined });
-    const { connectWallet } = await import('./stellar');
-    const result = await connectWallet();
-    expect(result).toBe('GBTEST123');
+  it('should return keypair and publicKey from secret', async () => {
+    const mockKeypair = {
+      publicKey: vi.fn().mockReturnValue('GBPUBLICKEY'),
+    };
+    const { Keypair } = await import('@stellar/stellar-sdk');
+    Keypair.fromSecret.mockReturnValue(mockKeypair);
+
+    const { createWalletFromSecret } = await import('./stellar');
+    const result = createWalletFromSecret('Ssecret123');
+    expect(result.publicKey).toBe('GBPUBLICKEY');
+    expect(result.keypair).toBe(mockKeypair);
+    expect(Keypair.fromSecret).toHaveBeenCalledWith('Ssecret123');
   });
 
-  it('should request access when not connected', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: false });
-    mockRequestAccess.mockResolvedValue({ address: 'GBTEST456', error: undefined });
-    const { connectWallet } = await import('./stellar');
-    const result = await connectWallet();
-    expect(result).toBe('GBTEST456');
-    expect(mockRequestAccess).toHaveBeenCalledOnce();
-  });
-
-  it('should throw when requestAccess returns error', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: false });
-    mockRequestAccess.mockResolvedValue({ address: '', error: 'User rejected' });
-    const { connectWallet } = await import('./stellar');
-    await expect(connectWallet()).rejects.toThrow('User rejected');
-  });
-
-  it('should throw when getAddress returns error', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: true });
-    mockGetAddress.mockResolvedValue({ address: '', error: 'Not authorized' });
-    const { connectWallet } = await import('./stellar');
-    await expect(connectWallet()).rejects.toThrow('Not authorized');
-  });
-});
-
-describe('disconnectWallet', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-
-  it('should not throw', async () => {
-    const { disconnectWallet } = await import('./stellar');
-    expect(() => disconnectWallet()).not.toThrow();
+  it('should throw on invalid secret', async () => {
+    const { Keypair } = await import('@stellar/stellar-sdk');
+    Keypair.fromSecret.mockImplementation(() => { throw new Error('Invalid secret'); });
+    const { createWalletFromSecret } = await import('./stellar');
+    expect(() => createWalletFromSecret('bad')).toThrow('Invalid secret');
   });
 });
 
@@ -124,76 +98,43 @@ describe('sendXLM', () => {
   });
 
   it('should send XLM and return transaction hash', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: true });
-    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
-    mockSignTransaction.mockResolvedValue({ signedTxXdr: 'signed-base64-xdr', error: undefined });
+    const mockKeypair = {
+      publicKey: vi.fn().mockReturnValue('GBSENDER'),
+    };
     mockLoadAccount.mockResolvedValue({
       sequence: '123',
       balances: [{ asset_type: 'native', balance: '1000' }],
     });
     mockSubmitTransaction.mockResolvedValue({ hash: 'tx-hash-123' });
 
-    const { TransactionBuilder } = await import('@stellar/stellar-sdk');
-    TransactionBuilder.fromXDR = vi.fn().mockReturnValue({});
-
     const { sendXLM } = await import('./stellar');
-    const result = await sendXLM('GBTEST123', '10.5', 'test payment');
+    const result = await sendXLM(mockKeypair, 'GBTEST123', '10.5', 'test payment');
     expect(result).toEqual({ hash: 'tx-hash-123' });
-    expect(mockSignTransaction).toHaveBeenCalledWith('base64-xdr', { networkPassphrase: 'TESTNET' });
-    expect(TransactionBuilder.fromXDR).toHaveBeenCalledWith('signed-base64-xdr', 'TESTNET');
-  });
-
-  it('should request access when not connected', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: false });
-    mockRequestAccess.mockResolvedValue({ address: 'GBSENDER', error: undefined });
-    mockSignTransaction.mockResolvedValue({ signedTxXdr: 'signed-xdr', error: undefined });
-    mockLoadAccount.mockResolvedValue({
-      sequence: '123',
-      balances: [{ asset_type: 'native', balance: '1000' }],
-    });
-    mockSubmitTransaction.mockResolvedValue({ hash: 'tx-hash' });
-    const { TransactionBuilder } = await import('@stellar/stellar-sdk');
-    TransactionBuilder.fromXDR = vi.fn().mockReturnValue({});
-    const { sendXLM } = await import('./stellar');
-    await sendXLM('GBTEST123', '10.5');
-    expect(mockRequestAccess).toHaveBeenCalledOnce();
+    expect(mockSign).toHaveBeenCalledWith(mockKeypair);
   });
 
   it('should throw on insufficient balance', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: true });
-    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
+    const mockKeypair = {
+      publicKey: vi.fn().mockReturnValue('GBSENDER'),
+    };
     mockLoadAccount.mockResolvedValue({
       sequence: '123',
       balances: [{ asset_type: 'native', balance: '5' }],
     });
     const { sendXLM } = await import('./stellar');
-    await expect(sendXLM('GBTEST123', '10.5')).rejects.toThrow('Insufficient balance');
-  });
-
-  it('should throw on sign error', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: true });
-    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
-    mockLoadAccount.mockResolvedValue({
-      sequence: '123',
-      balances: [{ asset_type: 'native', balance: '1000' }],
-    });
-    mockSignTransaction.mockResolvedValue({ signedTxXdr: '', error: 'User rejected' });
-    const { sendXLM } = await import('./stellar');
-    await expect(sendXLM('GBTEST123', '10.5')).rejects.toThrow('User rejected');
+    await expect(sendXLM(mockKeypair, 'GBTEST123', '10.5')).rejects.toThrow('Insufficient balance');
   });
 
   it('should throw on network error', async () => {
-    mockIsConnected.mockResolvedValue({ isConnected: true });
-    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
-    mockSignTransaction.mockResolvedValue({ signedTxXdr: 'signed-xdr', error: undefined });
+    const mockKeypair = {
+      publicKey: vi.fn().mockReturnValue('GBSENDER'),
+    };
     mockLoadAccount.mockResolvedValue({
       sequence: '123',
       balances: [{ asset_type: 'native', balance: '1000' }],
     });
     mockSubmitTransaction.mockRejectedValue(new Error('Invalid destination'));
-    const { TransactionBuilder } = await import('@stellar/stellar-sdk');
-    TransactionBuilder.fromXDR = vi.fn().mockReturnValue({});
     const { sendXLM } = await import('./stellar');
-    await expect(sendXLM('bad-address', '10.5')).rejects.toThrow('Invalid destination');
+    await expect(sendXLM(mockKeypair, 'bad-address', '10.5')).rejects.toThrow('Invalid destination');
   });
 });

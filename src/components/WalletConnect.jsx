@@ -1,6 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 function WalletConnect({ publicKey, isConnected, isLoading, onConnect, onDisconnect }) {
+  const [secretKey, setSecretKey] = useState('');
+
+  const handleConnect = () => {
+    if (secretKey.trim()) {
+      onConnect(secretKey.trim());
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      handleConnect();
+    }
+  };
+
   if (isConnected && publicKey) {
     return (
       <div className="wallet-connected">
@@ -17,8 +31,20 @@ function WalletConnect({ publicKey, isConnected, isLoading, onConnect, onDisconn
 
   return (
     <div className="wallet-connect">
-      <button className="btn btn-connect" onClick={onConnect} disabled={isLoading}>
-        {isLoading ? 'Connecting...' : 'Connect Freighter Wallet'}
+      <div className="form-group">
+        <label htmlFor="secretKey">Secret Key (Testnet only)</label>
+        <input
+          id="secretKey"
+          type="password"
+          value={secretKey}
+          onChange={(e) => setSecretKey(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="S..."
+          disabled={isLoading}
+        />
+      </div>
+      <button className="btn btn-connect" onClick={handleConnect} disabled={isLoading || !secretKey.trim()}>
+        {isLoading ? 'Connecting...' : 'Connect Wallet'}
       </button>
     </div>
   );

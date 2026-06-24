@@ -1,48 +1,13 @@
-import { Horizon, TransactionBuilder, Networks, BASE_FEE, Operation, Memo, Asset, Account } from '@stellar/stellar-sdk';
-import { isConnected as freighterConnected, requestAccess, getAddress, signTransaction as freighterSign } from '@stellar/freighter-api';
+import { Horizon, TransactionBuilder, Networks, BASE_FEE, Operation, Memo, Asset, Account, Keypair } from '@stellar/stellar-sdk';
 
 const server = new Horizon.Server('https://horizon-testnet.stellar.org');
-const TIMEOUT_MS = 30000;
 
-function withTimeout(promise, ms, message) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), ms);
-  });
-  return Promise.race([promise.finally(() => clearTimeout(timer)), timeout]);
-}
-
-async function getFreighterAddress() {
-  const connStatus = await withTimeout(
-    freighterConnected(),
-    TIMEOUT_MS,
-    'Freighter connection timed out'
-  );
-  let result;
-  if (!connStatus.isConnected) {
-    result = await withTimeout(
-      requestAccess(),
-      TIMEOUT_MS,
-      'Freighter access request timed out'
-    );
-  } else {
-    result = await withTimeout(
-      getAddress(),
-      TIMEOUT_MS,
-      'Freighter address request timed out'
-    );
-  }
-  if (result.error) {
-    throw new Error(result.error);
-  }
-  return result.address;
-}
-
-export async function connectWallet() {
-  return getFreighterAddress();
-}
-
-export function disconnectWallet() {
+export function createWalletFromSecret(secretKey) {
+  const keypair = Keypair.fromSecret(secretKey);
+  return {
+    keypair,
+    publicKey: keypair.publicKey(),
+  };
 }
 
 export async function getBalance(publicKey) {
@@ -51,9 +16,8 @@ export async function getBalance(publicKey) {
   return nativeBalance ? nativeBalance.balance : '0.0000000';
 }
 
-export async function sendXLM(destination, amount, memoText = '') {
-  const publicKey = await getFreighterAddress();
-
+export async function sendXLM(keypair, destination, amount, memoText = '') {
+  const publicKey = keypair.publicKey();
   const accountData = await server.loadAccount(publicKey);
   const account = new Account(publicKey, accountData.sequence);
 
@@ -80,19 +44,8 @@ export async function sendXLM(destination, amount, memoText = '') {
   }
 
   const builtTx = builder.setTimeout(30).build();
-  const txXdr = builtTx.toEnvelope().toXDR().toString('base64');
+  builtTx.sign(keypair);
 
-  const signResult = await withTimeout(
-    freighterSign(txXdr, { networkPassphrase: Networks.TESTNET }),
-    TIMEOUT_MS,
-    'Freighter signing timed out'
-  );
-
-  if (signResult.error) {
-    throw new Error(signResult.error);
-  }
-
-  const signedTx = TransactionBuilder.fromXDR(signResult.signedTxXdr, Networks.TESTNET);
-  const result = await server.submitTransaction(signedTx);
+  const result = await server.submitTransaction(builtTx);
   return { hash: result.hash };
 }

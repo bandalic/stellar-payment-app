@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react';
-import { connectWallet, disconnectWallet, getBalance, sendXLM } from '../services/stellar';
+import { createWalletFromSecret, getBalance, sendXLM } from '../services/stellar';
 
 export function useStellar() {
+  const [keypair, setKeypair] = useState(null);
   const [publicKey, setPublicKey] = useState(null);
   const [balance, setBalance] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -10,14 +11,15 @@ export function useStellar() {
 
   const clearError = useCallback(() => setError(null), []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (secretKey) => {
     setIsLoading(true);
     setError(null);
     try {
-      const key = await connectWallet();
-      setPublicKey(key);
+      const { keypair: kp, publicKey: pk } = createWalletFromSecret(secretKey);
+      setKeypair(kp);
+      setPublicKey(pk);
       setIsConnected(true);
-      const bal = await getBalance(key);
+      const bal = await getBalance(pk);
       setBalance(bal);
     } catch (err) {
       setError(err.message);
@@ -27,7 +29,7 @@ export function useStellar() {
   }, []);
 
   const disconnect = useCallback(() => {
-    disconnectWallet();
+    setKeypair(null);
     setPublicKey(null);
     setBalance(null);
     setIsConnected(false);
@@ -38,7 +40,7 @@ export function useStellar() {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await sendXLM(destination, amount, memo);
+      const result = await sendXLM(keypair, destination, amount, memo);
       const bal = await getBalance(publicKey);
       setBalance(bal);
       return result;
@@ -48,7 +50,7 @@ export function useStellar() {
     } finally {
       setIsLoading(false);
     }
-  }, [publicKey]);
+  }, [keypair, publicKey]);
 
   return {
     publicKey,
