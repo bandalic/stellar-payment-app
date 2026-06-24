@@ -30,46 +30,52 @@ vi.mock('@stellar/stellar-sdk', () => {
   };
 });
 
-function setupFreighterMock() {
-  global.window = global.window || {};
-  global.window.freighter = {
-    isConnected: vi.fn(),
-    getPublicKey: vi.fn(),
-    signTransaction: vi.fn(),
-  };
-}
+const mockIsConnected = vi.fn();
+const mockRequestAccess = vi.fn();
+const mockGetAddress = vi.fn();
+const mockSignTransaction = vi.fn();
+
+vi.mock('@stellar/freighter-api', () => ({
+  isConnected: mockIsConnected,
+  requestAccess: mockRequestAccess,
+  getAddress: mockGetAddress,
+  signTransaction: mockSignTransaction,
+}));
 
 describe('connectWallet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    setupFreighterMock();
   });
 
-  it('should return publicKey when freighter is connected', async () => {
-    window.freighter.isConnected.mockResolvedValue({ isConnected: true });
-    window.freighter.getPublicKey.mockResolvedValue('GB12345678901234567890123456789012345678901234');
+  it('should return address when already connected', async () => {
+    mockIsConnected.mockResolvedValue({ isConnected: true });
+    mockGetAddress.mockResolvedValue({ address: 'GBTEST123', error: undefined });
     const { connectWallet } = await import('./stellar');
     const result = await connectWallet();
-    expect(result).toBe('GB12345678901234567890123456789012345678901234');
+    expect(result).toBe('GBTEST123');
   });
 
-  it('should throw when freighter is not installed', async () => {
-    delete global.window.freighter;
+  it('should request access when not connected', async () => {
+    mockIsConnected.mockResolvedValue({ isConnected: false });
+    mockRequestAccess.mockResolvedValue({ address: 'GBTEST456', error: undefined });
     const { connectWallet } = await import('./stellar');
-    await expect(connectWallet()).rejects.toThrow('Freighter wallet not found');
+    const result = await connectWallet();
+    expect(result).toBe('GBTEST456');
+    expect(mockRequestAccess).toHaveBeenCalledOnce();
   });
 
-  it('should throw when freighter is locked', async () => {
-    window.freighter.isConnected.mockResolvedValue({ isConnected: false });
-    const { connectWallet } = await import('./stellar');
-    await expect(connectWallet()).rejects.toThrow('Freighter wallet is locked');
-  });
-
-  it('should throw when getPublicKey fails', async () => {
-    window.freighter.isConnected.mockResolvedValue({ isConnected: true });
-    window.freighter.getPublicKey.mockRejectedValue(new Error('User rejected'));
+  it('should throw when requestAccess returns error', async () => {
+    mockIsConnected.mockResolvedValue({ isConnected: false });
+    mockRequestAccess.mockResolvedValue({ address: '', error: 'User rejected' });
     const { connectWallet } = await import('./stellar');
     await expect(connectWallet()).rejects.toThrow('User rejected');
+  });
+
+  it('should throw when getAddress returns error', async () => {
+    mockIsConnected.mockResolvedValue({ isConnected: true });
+    mockGetAddress.mockResolvedValue({ address: '', error: 'Not authorized' });
+    const { connectWallet } = await import('./stellar');
+    await expect(connectWallet()).rejects.toThrow('Not authorized');
   });
 });
 
@@ -115,12 +121,12 @@ describe('getBalance', () => {
 describe('sendXLM', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    setupFreighterMock();
   });
 
   it('should send XLM and return transaction hash', async () => {
-    window.freighter.getPublicKey.mockResolvedValue('GBSENDER');
-    window.freighter.signTransaction.mockResolvedValue('signed-base64-xdr');
+    mockIsConnected.mockResolvedValue({ isConnected: true });
+    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
+    mockSignTransaction.mockResolvedValue({ signedTxXdr: 'signed-base64-xdr', error: undefined });
     mockLoadAccount.mockResolvedValue({
       sequence: '123',
       balances: [{ asset_type: 'native', balance: '1000' }],
@@ -133,18 +139,29 @@ describe('sendXLM', () => {
     const { sendXLM } = await import('./stellar');
     const result = await sendXLM('GBTEST123', '10.5', 'test payment');
     expect(result).toEqual({ hash: 'tx-hash-123' });
-    expect(window.freighter.signTransaction).toHaveBeenCalledWith('base64-xdr', { networkPassphrase: 'TESTNET' });
+    expect(mockSignTransaction).toHaveBeenCalledWith('base64-xdr', { networkPassphrase: 'TESTNET' });
     expect(TransactionBuilder.fromXDR).toHaveBeenCalledWith('signed-base64-xdr', 'TESTNET');
   });
 
-  it('should throw when freighter is not installed', async () => {
-    delete global.window.freighter;
+  it('should request access when not connected', async () => {
+    mockIsConnected.mockResolvedValue({ isConnected: false });
+    mockRequestAccess.mockResolvedValue({ address: 'GBSENDER', error: undefined });
+    mockSignTransaction.mockResolvedValue({ signedTxXdr: 'signed-xdr', error: undefined });
+    mockLoadAccount.mockResolvedValue({
+      sequence: '123',
+      balances: [{ asset_type: 'native', balance: '1000' }],
+    });
+    mockSubmitTransaction.mockResolvedValue({ hash: 'tx-hash' });
+    const { TransactionBuilder } = await import('@stellar/stellar-sdk');
+    TransactionBuilder.fromXDR = vi.fn().mockReturnValue({});
     const { sendXLM } = await import('./stellar');
-    await expect(sendXLM('GBTEST123', '10.5')).rejects.toThrow('Freighter wallet not found');
+    await sendXLM('GBTEST123', '10.5');
+    expect(mockRequestAccess).toHaveBeenCalledOnce();
   });
 
   it('should throw on insufficient balance', async () => {
-    window.freighter.getPublicKey.mockResolvedValue('GBSENDER');
+    mockIsConnected.mockResolvedValue({ isConnected: true });
+    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
     mockLoadAccount.mockResolvedValue({
       sequence: '123',
       balances: [{ asset_type: 'native', balance: '5' }],
@@ -154,19 +171,21 @@ describe('sendXLM', () => {
   });
 
   it('should throw on sign error', async () => {
-    window.freighter.getPublicKey.mockResolvedValue('GBSENDER');
+    mockIsConnected.mockResolvedValue({ isConnected: true });
+    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
     mockLoadAccount.mockResolvedValue({
       sequence: '123',
       balances: [{ asset_type: 'native', balance: '1000' }],
     });
-    window.freighter.signTransaction.mockRejectedValue(new Error('User rejected'));
+    mockSignTransaction.mockResolvedValue({ signedTxXdr: '', error: 'User rejected' });
     const { sendXLM } = await import('./stellar');
     await expect(sendXLM('GBTEST123', '10.5')).rejects.toThrow('User rejected');
   });
 
   it('should throw on network error', async () => {
-    window.freighter.getPublicKey.mockResolvedValue('GBSENDER');
-    window.freighter.signTransaction.mockResolvedValue('signed-base64-xdr');
+    mockIsConnected.mockResolvedValue({ isConnected: true });
+    mockGetAddress.mockResolvedValue({ address: 'GBSENDER', error: undefined });
+    mockSignTransaction.mockResolvedValue({ signedTxXdr: 'signed-xdr', error: undefined });
     mockLoadAccount.mockResolvedValue({
       sequence: '123',
       balances: [{ asset_type: 'native', balance: '1000' }],
