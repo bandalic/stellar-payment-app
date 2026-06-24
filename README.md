@@ -33,14 +33,21 @@ A simple Stellar Testnet payment dApp built with React. Connect your Freighter w
 
 ## Screenshots
 
+Take these 3 screenshots and add them below:
+
+1. **Wallet Connected State** - Freighter cüzdan bağlandıktan sonraki ekran (cüzdan adresi görünüyor)
+2. **Balance Displayed** - XLM bakiyesinin ekranda göründüğü an
+3. **Transaction Result** - Başarılı bir testnet işlemi sonrası "Balance sent successfully." mesajı ve Transaction ID
+
+Replace the `(screenshot)` placeholders below with your actual image files.
+
 ### Wallet Connected & Balance Displayed
-*(Add screenshot here)*
+
+![Wallet Connected](screenshots/wallet-connected.png)
 
 ### Successful Testnet Transaction
-*(Add screenshot here)*
 
-### Transaction Result
-*(Add screenshot here)*
+![Transaction Result](screenshots/transaction-result.png)
 
 ## Tech Stack
 
