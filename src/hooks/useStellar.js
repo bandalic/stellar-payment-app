@@ -38,11 +38,17 @@ export function useStellar() {
       setKeypair(null);
       setPublicKey(pk);
       setIsFreighter(true);
-      setIsConnected(true);
       const bal = await getBalance(pk);
       setBalance(bal);
+      setIsConnected(true);
     } catch (err) {
-      setError(err.message);
+      const msg = err.message || '';
+      if (msg.includes('not found')) {
+        setError('Account not found on Testnet. Fund it at friendbot.stellar.org and refresh.');
+      } else {
+        setError(msg);
+      }
+      setIsConnected(false);
     } finally {
       setIsLoading(false);
     }
