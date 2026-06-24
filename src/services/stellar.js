@@ -1,4 +1,5 @@
 import { Horizon, TransactionBuilder, Networks, BASE_FEE, Operation, Memo, Asset, Account, Keypair } from '@stellar/stellar-sdk';
+import { isConnected, getAddress, requestAccess, signTransaction } from '@stellar/freighter-api';
 
 const server = new Horizon.Server('https://horizon-testnet.stellar.org');
 
@@ -10,16 +11,25 @@ export function createWalletFromSecret(secretKey) {
   };
 }
 
+async function ensureFreighterAddress() {
+  const conn = await isConnected();
+  if (!conn.isConnected) {
+    const access = await requestAccess();
+    if (access.error) throw new Error(access.error);
+    return access.address;
+  }
+  const addr = await getAddress();
+  if (addr.error) throw new Error(addr.error);
+  return addr.address;
+}
+
 export async function connectFreighter() {
-  if (!window.freighter) {
+  try {
+    return await ensureFreighterAddress();
+  } catch (err) {
+    if (err.message.includes('Freighter') || err.message.includes('wallet')) throw err;
     throw new Error('Freighter wallet not found. Please install the Freighter extension.');
   }
-  const { isConnected } = await window.freighter.isConnected();
-  if (!isConnected) {
-    throw new Error('Freighter wallet is locked. Please unlock your wallet.');
-  }
-  const publicKey = await window.freighter.getPublicKey();
-  return publicKey;
 }
 
 export function disconnectFreighter() {
@@ -31,7 +41,7 @@ export async function getBalance(publicKey) {
   return nativeBalance ? nativeBalance.balance : '0.0000000';
 }
 
-async function buildAndSendTransaction(keypair, destination, amount, memoText) {
+async function buildAndSubmitWithKeypair(keypair, destination, amount, memoText) {
   const publicKey = keypair.publicKey();
   const accountData = await server.loadAccount(publicKey);
   const account = new Account(publicKey, accountData.sequence);
@@ -66,15 +76,11 @@ async function buildAndSendTransaction(keypair, destination, amount, memoText) {
 }
 
 export async function sendXLM(keypair, destination, amount, memoText = '') {
-  return buildAndSendTransaction(keypair, destination, amount, memoText);
+  return buildAndSubmitWithKeypair(keypair, destination, amount, memoText);
 }
 
 export async function sendXLMFreighter(destination, amount, memoText = '') {
-  if (!window.freighter) {
-    throw new Error('Freighter wallet not found');
-  }
-
-  const publicKey = await window.freighter.getPublicKey();
+  const publicKey = await ensureFreighterAddress();
   const accountData = await server.loadAccount(publicKey);
   const account = new Account(publicKey, accountData.sequence);
 
@@ -102,11 +108,11 @@ export async function sendXLMFreighter(destination, amount, memoText = '') {
 
   const builtTx = builder.setTimeout(30).build();
   const txXdr = builtTx.toEnvelope().toXDR().toString('base64');
-  const signedXdr = await window.freighter.signTransaction(txXdr, {
-    networkPassphrase: Networks.TESTNET,
-  });
 
-  const signedTx = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
+  const signed = await signTransaction(txXdr, { networkPassphrase: Networks.TESTNET });
+  if (signed.error) throw new Error(signed.error);
+
+  const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
   const result = await server.submitTransaction(signedTx);
   return { hash: result.hash };
 }
