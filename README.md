@@ -43,3 +43,4 @@ A simple Stellar Testnet payment dApp built with React. Connect with your Stella
 - React 18
 - Vite
 - @stellar/stellar-sdk
+- @stellar/freighter-api
