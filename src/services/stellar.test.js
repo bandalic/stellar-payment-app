@@ -52,6 +52,7 @@ describe('connectFreighter', () => {
     mockGetAddress.mockResolvedValue({ address: 'GBPUB', error: undefined });
     const { connectFreighter } = await import('./stellar');
     expect(await connectFreighter()).toBe('GBPUB');
+    expect(mockGetAddress).toHaveBeenCalledOnce();
   });
   it('should request access when not connected', async () => {
     mockIsConnected.mockResolvedValue({ isConnected: false });
@@ -59,6 +60,12 @@ describe('connectFreighter', () => {
     const { connectFreighter } = await import('./stellar');
     expect(await connectFreighter()).toBe('GBPUB');
     expect(mockRequestAccess).toHaveBeenCalledOnce();
+  });
+  it('should throw original error', async () => {
+    mockIsConnected.mockResolvedValue({ isConnected: false });
+    mockRequestAccess.mockResolvedValue({ address: '', error: 'Bad Request' });
+    const { connectFreighter } = await import('./stellar');
+    await expect(connectFreighter()).rejects.toThrow('Bad Request');
   });
 });
 

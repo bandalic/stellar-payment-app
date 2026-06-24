@@ -24,12 +24,7 @@ async function ensureFreighterAddress() {
 }
 
 export async function connectFreighter() {
-  try {
-    return await ensureFreighterAddress();
-  } catch (err) {
-    if (err.message.includes('Freighter') || err.message.includes('wallet')) throw err;
-    throw new Error('Freighter wallet not found. Please install the Freighter extension.');
-  }
+  return await ensureFreighterAddress();
 }
 
 export function disconnectFreighter() {
